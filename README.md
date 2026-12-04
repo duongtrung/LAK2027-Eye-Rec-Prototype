@@ -30,9 +30,8 @@ data-collection results in more detail than four pages allow.
 14. [Data-collection results (wave 1)](#14-data-collection-results-wave-1)
 15. [Regenerating numbers and figures](#15-regenerating-numbers-and-figures)
 16. [Known issues and limitations](#16-known-issues-and-limitations)
-17. [Showcase video](#17-showcase-video)
-18. [Licence and third-party notices](#18-licence-and-third-party-notices)
-19. [How to cite](#19-how-to-cite)
+17. [Licence and third-party notices](#17-licence-and-third-party-notices)
+18. [How to cite](#18-how-to-cite)
 
 ---
 
@@ -133,7 +132,7 @@ publish.
 | `sample_quiz/` | `bloom_ensemble_quiz` (v2 format, 12 items), `ensemble_learning_quiz`, `random_forest_quiz` (v1), each `.md` + `.pdf` | ready |
 | `scripts/simulate_class.py`, `scripts/make_sample_pdf.py` | synthetic class; sample PDF builder | ready |
 | `images/` | README figures, `make_readme_figures.py`, `readme_aggregates.json` | ready |
-| `LICENSE`, `THIRD_PARTY_NOTICES.md`, `CITATION.cff` | licence and notices (section 18) | **create** |
+| `LICENSE`, `THIRD_PARTY_NOTICES.md`, `CITATION.cff` | licence and notices (section 17) | **create** |
 
 ---
 
@@ -1268,7 +1267,7 @@ python paper/lak27/make_figures.py                    # fig_drift.png; currently
 | `images/fig_drift.png` | `paper/lak27/make_figures.py` | `wave1_numbers.json` |
 | `images/fig_scanpath.png` | `paper/video/capture_fig.py` then `paper/lak27/make_figures.py` | local copy of the snapshot served on a throw-away server |
 | `images/fig_input.png` | `paper/video/capture_input.py` then `paper/lak27/make_input_figure.py` | sample quiz on a throw-away server |
-| `images/fig_overview.png`, `fig_students_masked.png`, `fig_consent.png` | showcase-video captures (`paper/video/record.py`) | copy of the snapshot / mock mode |
+| `images/fig_overview.png`, `fig_students_masked.png`, `fig_consent.png` | browser captures (`paper/video/record.py`) | copy of the snapshot / mock mode |
 | paper PDF | `paper/lak27/build_paper.py` + LibreOffice (`render.sh`) | `paper_text.json`, `figs/` |
 
 The scripts require numpy, scipy and matplotlib; the paper and video builders
@@ -1372,13 +1371,7 @@ calibration arms not yet used with real faces.
 
 ---
 
-## 17. Showcase video
-
-To be updated.
-
----
-
-## 18. Licence and third-party notices
+## 17. Licence and third-party notices
 
 **Proposed licence: GPL-3.0-or-later.** The repository ships a modified copy of
 WebGazer.js, which is licensed under GPL version 3 "or (at your option) any
@@ -1400,7 +1393,7 @@ distributable. The final decision belongs to the institution's legal office.
 
 ---
 
-## 19. How to cite
+## 18. How to cite
 
 ```bibtex
 @inproceedings{anonymous2027eyerec,
