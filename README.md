@@ -122,7 +122,6 @@ publish.
 | `eyerec/auth.py`, `eyerec/sysstats.py` | teacher accounts (scrypt), `/system` statistics | ready |
 | `eyerec/static/` | pages (`student`, `teacher`, `review`, `dashboard`, `system`, `index`), `gaze-provider.js`, `gaze-metrics.js`, `gaze-calibration.js`, `gaze-experiments.js`, five `i18n*.js` files | scrub (consent wording, section 16) |
 | `eyerec/static/vendor/` | `webgazer.js` (3.5.3, patched), MediaPipe face mesh, TF.js models, Chart.js 4.4.7, KaTeX 0.16.28 (about 21 MB) | scrub (add licence files) |
-| `tests/` | 11 pytest files (398 cases at 1.3.0) and `tests/js/` (41 node tests) | ready |
 | `docker-compose.yml`, `Dockerfile`, `Caddyfile`, `.env.example`, `.dockerignore` | container deployment | ready (pin versions) |
 | `deploy.sh` | one-command update (rsync, rebuild, health check) | scrub (remove default server and domain) |
 | `run.sh`, `run.bat` | laptop / LAN launcher (Linux, Windows) | ready |
@@ -304,54 +303,6 @@ does not filter. The protection that matters is the `127.0.0.1:8000` binding in
 before `ufw enable`) and, for container ports, a provider-side cloud firewall
 allowing 22, 80 and 443.
 
-### 4.6 Backups
-
-The whole state is the `data/` folder (one SQLite file plus WAL side files).
-
-```bash
-# online snapshot while the server runs
-docker compose exec app python -c "import sqlite3; s=sqlite3.connect('data/eyerec.db'); d=sqlite3.connect('data/backup.db'); s.backup(d)"
-# copy home after each class
-scp -r root@203.0.113.10:/root/eyerec/data ./eyerec-backup-$(date +%F)
-```
-
-Restoring means putting the folder back and running `docker compose restart app`.
-Provider backups (daily, seven kept) cost 20% of the server price. Every copy
-holds personal data: a student's deletion request has to reach backups too.
-
-### 4.7 Updates
-
-```bash
-EYEREC_SERVER=root@203.0.113.10 EYEREC_DOMAIN=eyerec.example.org ./deploy.sh
-```
-
-`deploy.sh` copies the code with `rsync --delete` (excluding `.venv`, `tools`,
-`data`, `.git`, `.env`, caches and `paper`), refuses to restart anything if the
-server's `.env` is missing, runs `docker compose --profile https up -d --build`
-(only changed services restart) and polls `https://DOMAIN/health` up to 40
-times, 3 s apart, until it returns HTTP 200, then prints the TLS result and
-whether the model is pulled. **Never deploy during a quiz:** the app restarts
-for about 30 s; answers submitted in that window are lost (the client does not
-retry `/api/answer`), whereas gaze batches are kept in the browser and resent.
-
-### 4.8 Monitoring page
-
-`https://eyerec.example.org/system` (admin only) refreshes every 10 s and shows
-host load, RAM, disk, app memory and uptime, database and WAL size with row
-counts, LLM state (warm or cold via Ollama `/api/ps`), timeout and recent
-analysis durations, the student cap, a capacity outlook, an all-sections gaze
-summary and in-process counters (requests, 5xx errors, gaze batches and rows,
-answers, students active in the last 15 minutes). Four chips summarise it:
-
-| Chip | Warning | Bad |
-|---|---|---|
-| Load | 1-minute load above CPU count | |
-| RAM | below 4 GB available | below 2 GB available |
-| Disk | below 10 GB free | |
-| LLM | model cold | Ollama unreachable |
-
-The counters live in process memory and reset on restart; the page is live
-monitoring, not a history.
 
 ---
 
@@ -957,323 +908,7 @@ approval for public release first.
 
 ---
 
-## 14. Data-collection results (wave 1)
-
-### 14.1 Setting
-
-One section of a master's course in machine learning at a European university,
-17-18 August 2026, students' own laptops, one formative quiz of 25
-Bloom-tagged items (15 multiple-choice, 5 fill-in, 5 yes/no; remember 5,
-understand 6, apply 6, analyze 5, evaluate 2, create 1). The measurement
-pipeline was the original one: 3 x 3 calibration with three clicks per dot
-(27 clicks; the click count is recorded for 72 of 74 students), a 3-s centre
-validation before the first and after the last question, and VGA camera
-requests for all 74. The collection spanned a software
-change: after the first 57 students the default calibration policy became
-`freeze` (section 14.10). Numbers refer to the frozen snapshot of 18 August.
-
-### 14.2 Participation and losses
-
-| Measure | Value |
-|---|---|
-| Joined | 74 |
-| Finished all 25 items | 71 (3 did not finish) |
-| Gaze samples | 1,058,222 (all 74 students) |
-| Score of finishers | mean 65.0% (SD 21.7), median 68% |
-| Mean total time (dashboard) | 14 min 11 s |
-| **Recording losses** | **7 of 74 (9.5%)**: 5 recordings produced no gaze (0 Hz), 2 never reached validation |
-| Start validation available | 67 |
-| Start and end validation available | 62 (5 of the 67 lack an end validation) |
-| Surveys submitted | 61 |
-
-The teacher deleted about 31 empty rows from abandoned re-joins, and deleted ids
-are never reused, so anonymous ids run beyond 74; do not infer head counts from
-ids. On 17 August one student answered every item but the finish call was
-lost; since then `/api/finish` and `/api/client-info` are retried up to three
-times.
-
-| Bloom level | Items | Mean % correct |
-|---|---|---|
-| remember | 5 | 67.3 |
-| understand | 6 | 70.9 |
-| apply | 6 | 57.5 |
-| analyze | 5 | 66.5 |
-| evaluate | 2 | 64.1 |
-| create | 1 | 56.3 |
-
-### Webcam report
-
-Sections 14.3-14.6 describe what laptop webcams delivered: accuracy, its
-relation to the screen layout, tracking rate and cameras.
-
-### 14.3 Validation error
-
-The validation error *e* is the mean Euclidean distance of **all** gaze
-estimates in the 3-s centre validation from the target (0.5, 0.5), with x as a
-fraction of window width and y as a fraction of window height.
-
-| Statistic | Value |
-|---|---|
-| n | 67 |
-| Median | 0.218 |
-| IQR | 0.169-0.260 |
-| Range | 0.096-0.485 |
-| Brightness vs error | Pearson r = 0.12, p = 0.319 (median brightness 56/100) |
-
-![Distribution of validation error and tracking rate](images/fig_readme_validation.png)
-
-*(a) Start validation error with the median option spacing (0.129), half of it
-(0.064), the question-to-option-A distance (0.159) and the median (0.218).
-(b) Tracking rate during the start validation. Drawn by
-`images/make_readme_figures.py` from the aggregate files.*
-
-Caveats: a single centre point (usually the most favourable region), including
-the first landing period; units are anisotropic in pixels; wave 1 stored no
-error direction.
-
-### 14.4 Degrees (estimate)
-
-Wave 1 measured neither viewing distance nor pixel size. Converting the median
-error on the median window (1,470 x 732 px): e_px = e * sqrt((W^2 + H^2)/2) =
-253 px.
-
-| Assumption | Size on screen | Visual angle at 60 cm |
-|---|---|---|
-| 96 dpi | 6.7 cm | 6.4° |
-| 14-inch screen, 31 cm wide | 5.34 cm | 5.1° |
-
-So roughly 5-6°, an estimate under stated assumptions, not a measurement.
-Release 1.3.0 adds the measured alternative (metric set-up and 5-point
-validation).
-
-### 14.5 Option spacing
-
-From 900 stored laptop layouts (window wider than 900 px) with a question and
-four options: median centre-to-centre option spacing 0.129 of the window
-height, question centre to option A 0.159, half spacing 0.064.
-
-| Error below | Students (of 67) |
-|---|---|
-| half spacing (0.064) | 0 |
-| 0.10 | 2 |
-| option spacing (0.129) | 3 |
-| question to option A (0.159) | 13 |
-
-The median error exceeds the option spacing, so the data support comparing the
-question region with the answer region at class level, not identifying which
-option a student read. The comparison is approximate: *e* is a 2-D distance,
-the spacing is vertical, and the server re-tags a question's samples against the
-last stored layout (a mid-question scroll can misattribute earlier samples).
-
-### 14.6 Tracking rate and cameras
-
-| Measure | Value |
-|---|---|
-| Tracking rate (start validation) | median 22 Hz (IQR 18.5-23.0; range 11.7-26.3; 2 below 15 Hz), n = 67 |
-| Inter-sample gap during questions | median 46 ms (p5 34, p95 66) |
-| Camera frame rate reported | 66 of the 67 with a validation reported 30 fps, 1 reported 60 fps (of all 72 with metadata: 71 and 1) |
-| Granted resolution | 640 x 480 for 60, portrait 480 x 640 for 12, none for 2 |
-| Distinct camera labels | 22 |
-| Failed recordings (0 Hz) | 5; brightness 0, 2, 8, 26 and 72, so 4 of 5 had dark frames |
-
-Although almost every camera reported 30 frames per second, tracking ran at a
-median of 22 Hz, which suggests that laptop processing, not the camera, limits
-the rate. Because WebGazer reduces each eye image to 10 x 6 pixels, better
-cameras would probably add little; this is an inference from the code, not a
-tested result. Camera labels are manufacturer strings, not reliable hardware
-identifiers; device claims rest on the instructor's observation that students
-used laptops.
-
-### Drift report
-
-Sections 14.7-14.10 compare the validation before the first and after the last
-question.
-
-### 14.7 Drift overall
-
-Drift is the change of the validation error from the start to the end
-validation (Δ = e_end − e_start; positive = worse).
-
-| Statistic | Value |
-|---|---|
-| n (both validations) | 62 |
-| Mean error | 0.224 → 0.285 |
-| Mean drift | +0.061 (median +0.057, SD 0.102) |
-| Worse at the end | 46 of 62 (74.2%) |
-| Relative growth of the mean | 27.3% |
-| Wilcoxon signed-rank | W = 367.5, p = 2.0 x 10^-5 |
-| Effect size | d_z = 0.6 |
-
-![Drift by camera-name group and over time on task](images/fig_drift.png)
-
-*(a) Start and end validation error per student (thin) and camera-name group
-means (thick). (b) Drift against minutes on the 25 questions.*
-
-### 14.8 Drift by camera-name group
-
-| Group (camera label) | Students in group | With both validations | Mean start → end | Mean drift | Worse |
-|---|---|---|---|---|---|
-| Apple (MacBook Air / FaceTime HD) | 20 | 18 | 0.231 → 0.284 | +0.052 | 12 of 18 |
-| HP | 12 | 11 | 0.220 → 0.281 | +0.062 | 7 of 11 |
-| Integrated Camera / Webcam | 14 | 9 | 0.186 → 0.254 | +0.067 | 9 of 9 |
-| USB2.0 / Chicony | 9 | 9 | 0.212 → 0.276 | +0.064 | 7 of 9 |
-| Other names | 17 | 15 | 0.248 → 0.314 | +0.066 | 11 of 15 |
-| No camera reported | 2 | 0 | | | |
-
-Mean drift varied little between groups (+0.052 to +0.067); with 9-18 students
-per group, differences were not tested.
-
-### 14.9 Drift and time on task
-
-Time between the validations is approximated by the sum of answer times
-(it excludes instructions and fullscreen pauses): median 13.8 minutes on the
-questions (range 2.9-28.5). Drift was not associated with this time (Spearman
-ρ = 0.11, p = 0.381, n = 62); median rate 0.0037 per minute (mean 0.0057). With
-only two measurement points this is a start-end difference, not a drift curve;
-whether drift comes from posture changes is a hypothesis.
-
-### 14.10 Freeze vs adaptive calibration policy
-
-| Policy | Students (of 74) | With both validations | Mean start → end | Mean drift | Worse |
-|---|---|---|---|---|---|
-| Adaptive (legacy) | 55 | 47 | 0.208 → 0.264 | +0.056 | 72% |
-| Freeze (after the 17 August fix) | 19 | 15 | 0.275 → 0.351 | +0.076 | 80% |
-
-Mann-Whitney p = 0.645. The split was not randomised: freeze students joined
-later and started with larger errors. There is **no evidence that freezing the
-calibration reduced drift**. A randomised comparison is available since
-2026-08-20 (Research A/B option).
-
-### 14.11 Event-detection limits
-
-374 focus events (`fullscreen_exit`, `tab_hidden`, `window_blur`) from 22 of 74
-students; median 0 per student, maximum 116 for one student. These are event
-counts: one window switch may fire more than one event type, events are sent
-without retry and time-stamped by the server at 1-s resolution. They describe
-data quality (gaze is not sampled while the overlay is shown) and are not
-proctoring.
-
-### 14.12 Gaze features: reliability, set-up and learner
-
-Records: 1,531 answered items with at least 20 gaze samples each, from 65
-students with a working start validation. Per-student statistics use the 61
-students with at least ten such items.
-
-| Feature | Split-half (Spearman-Brown, odd vs even items, n = 61) |
-|---|---|
-| Time per question (log s) | 0.93 |
-| Off-layout share | 0.94 |
-| Re-reads per question | 0.91 |
-| Transitions per second | 0.96 |
-| Fixations per second | 0.97 |
-| Mean fixation duration | 0.96 |
-| Dwell share on the question | 0.92 |
-
-| Feature (per-student mean, n = 61) | vs validation error | vs tracking rate | vs score |
-|---|---|---|---|
-| Transitions per second | −0.26 (p = 0.044) | **+0.50** (p < 0.001) | −0.14 |
-| Mean fixation duration | +0.25 (p = 0.055) | **−0.48** (p < 0.001) | −0.14 |
-| Re-reads per question | −0.08 | +0.31 (p = 0.016) | −0.07 |
-| Off-layout share | +0.04 | −0.12 | **+0.40** (p = 0.001) |
-| Fixations per second | −0.03 | +0.13 | **−0.49** (p < 0.001) |
-
-Spearman ρ, uncorrected for 15 tests. Features are stable within a student, but
-transition rate and fixation duration largely follow the laptop's tracking rate;
-off-layout share and fixation rate relate to the score. Adjust gaze features for
-tracking rate before clustering or prediction.
-
-| Model (L2 logistic regression, item one-hot, 5 folds grouped by student) | AUC |
-|---|---|
-| Item difficulty only | 0.633 |
-| + response time | 0.630 |
-| + gaze features (no time) | 0.665 |
-| + response time + gaze features | 0.663 |
-
-Base rate 0.626 correct. The gain from gaze (+0.032) comes from one grouped
-split with no confidence interval: a small, class-level signal, not a basis for
-decisions about individuals.
-
-![Correlations and prediction AUC](images/fig_readme_features.png)
-
-*(a) Per-student Spearman correlations of gaze features with set-up and score.
-(b) Cross-validated AUC for answer correctness.*
-
-### 14.13 Gaze profiles
-
-Computed by the dashboard (section 10.3); numbers withheld until
-`paper/report/profiles.py` regenerates them from a committed script.
-
-### 14.14 Student survey
-
-Voluntary and skippable, shown right after the quiz, survey instrument v2 (16
-items). 61 students submitted it. Likert items, 1 = strongly disagree to
-5 = strongly agree; only means are reported.
-
-| Item | Wording | Mean | n |
-|---|---|---|---|
-| `at_commit` | I am determined to complete this program successfully. | 4.75 | 59 |
-| `at_interest` | The topics of this course interest me. | 4.55 | 60 |
-| `sys_selfinsight` | Answering these questions showed me what I do and do not understand yet. | 4.14 | 57 |
-| `sys_privacy` | I feel comfortable using the webcam-based system. | 4.05 | 57 |
-| `sys_motivation` | Short exercises like this increase my motivation to engage with the course. | 4.21 | 56 |
-| `sys_more` | I would like short exercises like this in more lessons. | 4.18 | 57 |
-| `sys_discuss_wish` | I would like to see and discuss my results with my teacher. | 3.89 | 56 |
-
-Background items (prior region, academic-English comfort, work hours) were
-collected but are not published here. A k-anonymity check shows why: with only the four
-background questions (prior region, years since the last degree, weekly work
-hours, academic-English comfort), 26 of the 60 respondents who answered all four
-had a unique combination of answers and 40 fell into groups of fewer than five
-(`paper/release/build_release.py` suppresses such combinations). The repository
-therefore shares aggregates only. These are self-reports collected in the instructor's own system
-right after the quiz; they are not evidence of informed acceptance and do not
-generalise beyond this class.
-
----
-
-## 15. Regenerating numbers and figures
-
-The wave-1 database is **not** in this repository. The analysis scripts read a
-frozen snapshot (`paper/data/eyerec-2026-08-18.db`) that stays with the
-research team until a release is approved; they open it read-only or work on a
-temporary copy. The aggregate outputs are committed, and every README figure
-can be redrawn from them.
-
-```bash
-.venv/bin/pip install numpy scipy matplotlib pillow
-
-# with access to the snapshot (research team only)
-.venv/bin/python paper/analyze.py                     # -> paper/stats.json
-.venv/bin/python paper/report/wave1_numbers.py        # -> paper/report/wave1_numbers.json
-.venv/bin/python paper/report/ml_feasibility.py       # -> paper/report/ml_feasibility.json
-.venv/bin/pip install pymovements                     # dev-only
-.venv/bin/python paper/pymovements_bridge.py --grid-ms 25   # -> paper/pymovements_compare.json
-.venv/bin/python paper/report/profiles.py             # to be created -> profiles.json
-
-# from the committed aggregates (anyone)
-python images/make_readme_figures.py                  # fig_readme_validation.png, fig_readme_features.png
-python paper/lak27/make_figures.py                    # fig_drift.png; currently also expects the scanpath capture (to be split)
-```
-
-| Output | Script | Input |
-|---|---|---|
-| cohort, Bloom, survey means (`stats.json`) | `paper/analyze.py` | snapshot |
-| validation, rate, drift, degrees, layout (`wave1_numbers.json`) | `paper/report/wave1_numbers.py` | snapshot |
-| reliability, correlations, AUC (`ml_feasibility.json`) | `paper/report/ml_feasibility.py` | copy of snapshot |
-| fixation cross-check (`pymovements_compare.json`) | `paper/pymovements_bridge.py` | snapshot |
-| `images/fig_readme_validation.png`, `fig_readme_features.png`, `readme_aggregates.json` | `images/make_readme_figures.py` | aggregate JSON |
-| `images/fig_drift.png` | `paper/lak27/make_figures.py` | `wave1_numbers.json` |
-| `images/fig_scanpath.png` | `paper/video/capture_fig.py` then `paper/lak27/make_figures.py` | local copy of the snapshot served on a throw-away server |
-| `images/fig_input.png` | `paper/video/capture_input.py` then `paper/lak27/make_input_figure.py` | sample quiz on a throw-away server |
-| `images/fig_overview.png`, `fig_students_masked.png`, `fig_consent.png` | browser captures (`paper/video/record.py`) | copy of the snapshot / mock mode |
-| paper PDF | `paper/lak27/build_paper.py` + LibreOffice (`render.sh`) | `paper_text.json`, `figs/` |
-
-The scripts require numpy, scipy and matplotlib; the paper and video builders
-use a separate environment with python-docx, Playwright, Piper and ffmpeg.
-
----
-
-## 16. Known issues and limitations
+## 14. Known issues and limitations
 
 Building and running Eye-Rec in a real class surfaced the gaps below. We list
 them, with the intended fix where it is simple, so that anyone reusing the code
@@ -1344,20 +979,6 @@ published.
   the container log.
 - No load test and no request-latency measurement exist.
 
-**Stale documentation (P)**
-
-- `eyerec/llm.py` docstring and `docs/LLM.md` name `llama3.2:3b` and a 300 s
-  timeout; `docs/LLM.md` claims "native-quality" output in all languages.
-- `docs/ARCHITECTURE.md` and `docs/API.md` give 300 s; `ARCHITECTURE.md` still
-  lists "no images in questions" and claims a frame cannot pass the API.
-- `docs/HOSTING.md` mentions an unused `TEACHER_KEY`, a smaller plan and
-  EUR 8-15 a month; `docs/DEPLOY_HETZNER.md` gives EUR 0.70 for IPv4 and "about
-  2 minutes" per warm analysis.
-- `docs/CODE_MAP.md` describes one i18n file and four selectors.
-- `RELEASE_NOTES_1.2.md` says "calibration drift fixed by default", which the
-  wave-1 data do not support (section 14.10).
-- The old top-level README claims about 100-200 px accuracy (measured median
-  about 253 px) and links files that are not in the repository.
 
 **Scope of the evidence**
 
@@ -1369,7 +990,7 @@ calibration arms not yet used with real faces.
 
 ---
 
-## 17. Licence and third-party notices
+## 15. Licence and third-party notices
 
 **Proposed licence: GPL-3.0-or-later.** The repository ships a modified copy of
 WebGazer.js, which is licensed under GPL version 3 "or (at your option) any
@@ -1391,7 +1012,7 @@ distributable. The final decision belongs to the institution's legal office.
 
 ---
 
-## 18. How to cite
+## 16. How to cite
 
 ```bibtex
 @inproceedings{duongtrung2027eyerec,
@@ -1410,7 +1031,7 @@ report (arXiv:2506.04079) when you use those components.
 
 ---
 
-## 19. Acknowledgements
+## 17. Acknowledgements
 
 This work is part of the [EYE-TEACH project](https://eyeteach.eu), funded by the
 European Union under grant agreement No 101177543. Views and opinions expressed
