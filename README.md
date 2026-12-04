@@ -1,11 +1,8 @@
-<!--
-Pre-publication note: This practitioner report is for the submission. Full detail about the funded project and authors' affiliation will be revealed upon paper acceptance.
--->
+# Webcam Eye Tracking and a Self-Hosted LLM in Formative Quizzes: Data Quality and Governance
 
-# Webcam Eye Tracking and a Self-Hosted LLM in Formative Quizzes: Data Quality, Governance and Cost
-
-This repository accompanies the LAK27 practitioner report *Webcam Eye Tracking and a Self-Hosted LLM in Formative Quizzes: Data Quality, Governance and Cost* (anonymised for
-review). It holds the complete Eye-Rec code, the deployment
+This repository accompanies the LAK27 practitioner report *Webcam Eye Tracking and a Self-Hosted LLM in Formative Quizzes: Data Quality and Governance*
+by Nghia Duong-Trung, Alexander Zimmermann, Michael Dietrich and Miloš Kravčík
+(German Research Center for Artificial Intelligence, DFKI, Berlin). It holds the complete Eye-Rec code, the deployment
 set-up for one rented server, and the aggregate results of the first classroom
 collection ("wave 1", 74 students, August 2026). This README is the reference
 document the paper points to: it describes the whole deployment and reports the
@@ -32,6 +29,7 @@ data-collection results in more detail than four pages allow.
 16. [Known issues and limitations](#16-known-issues-and-limitations)
 17. [Licence and third-party notices](#17-licence-and-third-party-notices)
 18. [How to cite](#18-how-to-cite)
+19. [Acknowledgements](#19-acknowledgements)
 
 ---
 
@@ -1396,16 +1394,26 @@ distributable. The final decision belongs to the institution's legal office.
 ## 18. How to cite
 
 ```bibtex
-@inproceedings{anonymous2027eyerec,
-  title     = {Webcam Eye Tracking and a Self-Hosted LLM in Formative Quizzes: Data Quality, Governance and Cost},
-  author    = {Anonymous},
+@inproceedings{duongtrung2027eyerec,
+  title     = {Webcam Eye Tracking and a Self-Hosted LLM in Formative Quizzes: Data Quality and Governance},
+  author    = {Duong-Trung, Nghia and Zimmermann, Alexander and Dietrich, Michael and Krav{\v{c}}{\'\i}k, Milo{\v{s}}},
   booktitle = {Companion Proceedings of the 17th International Conference on Learning Analytics and Knowledge (LAK27)},
   year      = {2027},
-  note      = {Practitioner report, under review},
-  url       = {[https://anonymous.4open.science/r/[ID]](https://anonymous.4open.science/r/Web-Eye-Track-3589/README.md)}
+  note      = {Practitioner report},
+  url       = {https://github.com/duongtrung/Eye-Rec}
 }
 ```
 
 Please also cite WebGazer (Papoutsaki et al., 2016, *WebGazer: Scalable webcam
 eye tracking using user interactions*, IJCAI) and the EuroLLM-9B technical
 report (arXiv:2506.04079) when you use those components.
+
+---
+
+## 19. Acknowledgements
+
+This work is part of the [EYE-TEACH project](https://eyeteach.eu), funded by the
+European Union under grant agreement No 101177543. Views and opinions expressed
+are those of the authors only and do not necessarily reflect those of the
+European Union or the European Research Executive Agency (REA); neither the
+European Union nor the granting authority can be held responsible for them.
